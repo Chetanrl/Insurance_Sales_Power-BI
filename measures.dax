@@ -1,0 +1,263 @@
+// Insurance sales and customer trends | Chetan Lanjewar
+// Query-scoped measures for a compatible Power BI model. See methods.md.
+// The query returns summary values only. Growth rates are decimal ratios.
+DEFINE
+
+    // Portfolio
+    MEASURE 'Sales'[Revenue] =
+        COALESCE(SUM(Sales[Paid INR]),0)
+
+    MEASURE 'Sales'[Customers] =
+        COALESCE(DISTINCTCOUNT(Sales[Purchase key]),0)
+
+    MEASURE 'Sales'[Policies sold] =
+        COALESCE(COUNTROWS(Sales),0)
+
+    MEASURE 'Sales'[Avg premium] =
+        DIVIDE([Revenue], [Customers])
+
+    MEASURE 'Sales'[Premium Cr] =
+        DIVIDE([Revenue],10000000)
+
+    // KPI cards
+    MEASURE 'Sales'[Revenue KPI] =
+        "₹" & FORMAT([Premium Cr],"0.00") & " Cr"
+
+    MEASURE 'Sales'[Customer KPI] =
+        FORMAT([Customers],"#,0")
+
+    MEASURE 'Sales'[Revenue growth KPI] =
+        IF(ISBLANK([Revenue DoD]),"n.a.",FORMAT([Revenue DoD],"+0.0%;-0.0%;0.0%"))
+
+    MEASURE 'Sales'[Customers growth KPI] =
+        IF(ISBLANK([Customers DoD]),"n.a.",FORMAT([Customers DoD],"+0.0%;-0.0%;0.0%"))
+
+    // Daily
+    MEASURE 'Sales'[As of] =
+        MAX('Dates'[Sale date])
+
+    MEASURE 'Sales'[Daily dates] =
+        FORMAT([As of],"dd MMM") & " vs " & FORMAT([As of] - 1,"dd MMM")
+
+    MEASURE 'Sales'[Revenue latest] =
+        VAR __d = [As of] - 0
+        RETURN
+            IF(
+                __d >= MINX(ALL('Dates'), 'Dates'[Sale date]),
+                CALCULATE(
+                    [Revenue],
+                    FILTER(ALL('Dates'), 'Dates'[Sale date] = __d)
+                )
+            )
+
+    MEASURE 'Sales'[Revenue previous] =
+        VAR __d = [As of] - 1
+        RETURN
+            IF(
+                __d >= MINX(ALL('Dates'), 'Dates'[Sale date]),
+                CALCULATE(
+                    [Revenue],
+                    FILTER(ALL('Dates'), 'Dates'[Sale date] = __d)
+                )
+            )
+
+    MEASURE 'Sales'[Revenue DoD] =
+        VAR __prior = [Revenue previous]
+        RETURN DIVIDE([Revenue latest] - __prior, __prior)
+
+    MEASURE 'Sales'[Customers latest] =
+        VAR __d = [As of] - 0
+        RETURN
+            IF(
+                __d >= MINX(ALL('Dates'), 'Dates'[Sale date]),
+                CALCULATE(
+                    [Customers],
+                    FILTER(ALL('Dates'), 'Dates'[Sale date] = __d)
+                )
+            )
+
+    MEASURE 'Sales'[Customers previous] =
+        VAR __d = [As of] - 1
+        RETURN
+            IF(
+                __d >= MINX(ALL('Dates'), 'Dates'[Sale date]),
+                CALCULATE(
+                    [Customers],
+                    FILTER(ALL('Dates'), 'Dates'[Sale date] = __d)
+                )
+            )
+
+    MEASURE 'Sales'[Customers DoD] =
+        VAR __prior = [Customers previous]
+        RETURN DIVIDE([Customers latest] - __prior, __prior)
+
+    // Monthly
+    MEASURE 'Sales'[Revenue current month] =
+        VAR __idx = MAX('Dates'[Month index]) - 0
+        RETURN
+            IF(
+                __idx >= MINX(ALL('Dates'), 'Dates'[Month index]),
+                CALCULATE(
+                    [Revenue],
+                    FILTER(ALL('Dates'), 'Dates'[Month index] = __idx)
+                )
+            )
+
+    MEASURE 'Sales'[Revenue last month] =
+        VAR __idx = MAX('Dates'[Month index]) - 1
+        RETURN
+            IF(
+                __idx >= MINX(ALL('Dates'), 'Dates'[Month index]),
+                CALCULATE(
+                    [Revenue],
+                    FILTER(ALL('Dates'), 'Dates'[Month index] = __idx)
+                )
+            )
+
+    MEASURE 'Sales'[Revenue change] =
+        VAR __p = [Revenue last month]
+        RETURN IF(NOT ISBLANK(__p),[Revenue current month]-__p)
+
+    MEASURE 'Sales'[Revenue MoM] =
+        DIVIDE([Revenue change], [Revenue last month])
+
+    MEASURE 'Sales'[Customers current month] =
+        VAR __idx = MAX('Dates'[Month index]) - 0
+        RETURN
+            IF(
+                __idx >= MINX(ALL('Dates'), 'Dates'[Month index]),
+                CALCULATE(
+                    [Customers],
+                    FILTER(ALL('Dates'), 'Dates'[Month index] = __idx)
+                )
+            )
+
+    MEASURE 'Sales'[Customers last month] =
+        VAR __idx = MAX('Dates'[Month index]) - 1
+        RETURN
+            IF(
+                __idx >= MINX(ALL('Dates'), 'Dates'[Month index]),
+                CALCULATE(
+                    [Customers],
+                    FILTER(ALL('Dates'), 'Dates'[Month index] = __idx)
+                )
+            )
+
+    MEASURE 'Sales'[Customers change] =
+        VAR __p = [Customers last month]
+        RETURN IF(NOT ISBLANK(__p),[Customers current month]-__p)
+
+    MEASURE 'Sales'[Customers MoM] =
+        DIVIDE([Customers change], [Customers last month])
+
+    MEASURE 'Sales'[Policies sold current month] =
+        VAR __idx = MAX('Dates'[Month index]) - 0
+        RETURN
+            IF(
+                __idx >= MINX(ALL('Dates'), 'Dates'[Month index]),
+                CALCULATE(
+                    [Policies sold],
+                    FILTER(ALL('Dates'), 'Dates'[Month index] = __idx)
+                )
+            )
+
+    MEASURE 'Sales'[Policies sold last month] =
+        VAR __idx = MAX('Dates'[Month index]) - 1
+        RETURN
+            IF(
+                __idx >= MINX(ALL('Dates'), 'Dates'[Month index]),
+                CALCULATE(
+                    [Policies sold],
+                    FILTER(ALL('Dates'), 'Dates'[Month index] = __idx)
+                )
+            )
+
+    MEASURE 'Sales'[Policies sold change] =
+        VAR __p = [Policies sold last month]
+        RETURN IF(NOT ISBLANK(__p),[Policies sold current month]-__p)
+
+    MEASURE 'Sales'[Policies sold MoM] =
+        DIVIDE([Policies sold change], [Policies sold last month])
+
+    // Trend selector
+    MEASURE 'Sales'[Chart metric] =
+        SELECTEDVALUE('Trend'[Metric],"Revenue")
+
+    MEASURE 'Sales'[Monthly trend] =
+        IF([Chart metric] = "Customers",[Customers],[Premium Cr])
+
+    MEASURE 'Sales'[Daily trend] =
+        VAR __d = MAX('Dates'[Sale date])
+        VAR __last = MAXX(ALLSELECTED('Dates'),'Dates'[Sale date])
+        RETURN IF(__d > __last - 28 && __d <= __last, IF([Chart metric] = "Customers",[Customers],DIVIDE([Revenue],100000)))
+
+    MEASURE 'Sales'[City and age] =
+        IF([Chart metric]="Customers",[Customers],[Revenue])
+
+    // Shares
+    MEASURE 'Sales'[City revenue %] =
+        DIVIDE([Revenue], CALCULATE([Revenue], ALLSELECTED('Cities')))
+
+    MEASURE 'Sales'[City customers %] =
+        DIVIDE([Customers], CALCULATE([Customers], ALLSELECTED('Cities')))
+
+    MEASURE 'Sales'[Mode revenue %] =
+        DIVIDE([Revenue], CALCULATE([Revenue], ALLSELECTED('Channels')))
+
+    MEASURE 'Sales'[Mode customers %] =
+        DIVIDE([Customers], CALCULATE([Customers], ALLSELECTED('Channels')))
+
+    MEASURE 'Sales'[Age revenue %] =
+        DIVIDE([Revenue], CALCULATE([Revenue], ALLSELECTED('Ages')))
+
+    MEASURE 'Sales'[Age customers %] =
+        DIVIDE([Customers], CALCULATE([Customers], ALLSELECTED('Ages')))
+
+    MEASURE 'Sales'[Policy revenue %] =
+        DIVIDE([Revenue], CALCULATE([Revenue], ALLSELECTED('Policies')))
+
+    MEASURE 'Sales'[Policy customers %] =
+        DIVIDE([Customers], CALCULATE([Customers], ALLSELECTED('Policies')))
+
+    // Settlements
+    MEASURE 'Sales'[Matched] =
+        COALESCE(COUNT(Sales[Probability]),0)
+
+    MEASURE 'Sales'[No rate] =
+        [Policies sold]-[Matched]
+
+    MEASURE 'Sales'[Expected cases] =
+        SUM(Sales[Probability])
+
+    MEASURE 'Sales'[Expected rate] =
+        DIVIDE([Expected cases], [Matched])
+
+    MEASURE 'Sales'[Full cover Cr] =
+        DIVIDE(SUMX(Sales, Sales[Probability]*RELATED(Policies[Base cover])),10000000)
+
+    // Preferences
+    MEASURE 'Sales'[Top mode] =
+        VAR __leader = TOPN(1, 'Channels', [Customers], DESC, 'Channels'[Channel key], ASC)
+        RETURN IF([Customers] > 0, CONCATENATEX(__leader,'Channels'[Sales mode],""))
+
+    MEASURE 'Sales'[Top mode %] =
+        DIVIDE(MAXX(VALUES('Channels'[Sales mode]), [Customers]), [Customers])
+
+    MEASURE 'Sales'[Top policy] =
+        VAR __leader = TOPN(1, 'Policies', [Customers], DESC, 'Policies'[Plan key], ASC)
+        RETURN IF([Customers] > 0, CONCATENATEX(__leader,'Policies'[Policy ID],""))
+
+    MEASURE 'Sales'[Top policy %] =
+        DIVIDE(MAXX(VALUES('Policies'[Policy ID]), [Customers]), [Customers])
+
+EVALUATE
+    ROW(
+        "As of", [As of],
+        "Total revenue INR", [Revenue],
+        "Total customers", [Customers],
+        "DCG", [Customers DoD],
+        "DRG", [Revenue DoD],
+        "Monthly customer growth", [Customers MoM],
+        "Monthly revenue growth", [Revenue MoM],
+        "Policy sales change", [Policies sold change]
+    )
